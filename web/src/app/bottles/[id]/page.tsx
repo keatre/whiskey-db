@@ -93,7 +93,7 @@ export default function BottleDetailPage() {
   const [imageErrored, setImageErrored] = useState(false);
 
   // ⬇️ read live auth/role from shared SWR cache
-  const { isAdmin } = useMe();
+  const { me, isAdmin } = useMe();
 
   useEffect(() => {
     setImageErrored(false);
@@ -362,9 +362,11 @@ export default function BottleDetailPage() {
               <div>
                 <strong>{p.purchase_date ?? '—'}</strong> · {currency(p.price_paid)} · {p.status ?? '—'}
               </div>
-              <div style={{ marginTop: 4 }}>
-                <Link href={`/purchases/${p.purchase_id}`}>View</Link>
-              </div>
+              {me.authenticated && (
+                <div style={{ marginTop: 4 }}>
+                  <Link href={`/purchases/${p.purchase_id}`}>View</Link>
+                </div>
+              )}
             </li>
           ))}
           {purchases.length === 0 && <li>No purchases yet.</li>}

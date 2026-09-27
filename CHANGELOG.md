@@ -1,3 +1,10 @@
+## [v1.6.7] - Unreleased
+
+### Fixed
+- Restored public purchase-price history on bottle pages while keeping private purchase details and all purchase mutations behind authentication.
+
+---
+
 ## [v1.6.6] - 2026-06-04
 
 ### Added

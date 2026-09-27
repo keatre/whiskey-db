@@ -4,7 +4,7 @@ import importlib
 import os
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -35,6 +35,8 @@ init_db = db_module.init_db
 app = importlib.import_module("app.main").app
 models_module = importlib.import_module("app.models")
 MarketPrice = models_module.MarketPrice
+Bottle = models_module.Bottle
+Purchase = models_module.Purchase
 User = models_module.User
 hash_password = importlib.import_module("app.security").hash_password
 
@@ -67,6 +69,46 @@ def login(client: TestClient, username: str = "root", password: str = "AdminPass
         json={"username": username, "password": password},
     )
     assert response.status_code == 200
+
+
+def test_public_can_view_purchase_prices_without_private_details():
+    init_db()
+    with Session(engine) as session:
+        bottle = Bottle(brand="Public Price Test", expression="Release")
+        session.add(bottle)
+        session.commit()
+        session.refresh(bottle)
+        session.add(
+            Purchase(
+                bottle_id=bottle.bottle_id,
+                purchase_date=date(2026, 9, 1),
+                price_paid=89.99,
+                tax_paid=7.42,
+                quantity=1,
+                status="sealed",
+                location="Private retailer detail",
+                storage_location="Private shelf detail",
+            )
+        )
+        session.commit()
+        bottle_id = bottle.bottle_id
+
+    client = TestClient(app)
+    response = client.get("/purchases", params={"bottle_id": bottle_id})
+
+    assert response.status_code == 200
+    purchase_id = response.json()[0]["purchase_id"]
+    assert response.json() == [
+        {
+            "purchase_id": purchase_id,
+            "bottle_id": bottle_id,
+            "purchase_date": "2026-09-01",
+            "price_paid": 89.99,
+            "quantity": 1,
+            "status": "sealed",
+        }
+    ]
+    assert client.get(f"/purchases/{purchase_id}").status_code == 401
 
 
 def test_get_valuation_uses_database_record():

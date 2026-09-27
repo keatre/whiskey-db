@@ -4,7 +4,7 @@ from fastapi import BackgroundTasks, APIRouter, Depends, HTTPException, Query, s
 from sqlmodel import Session, select
 from ..db import get_session
 from ..deps import get_current_user_role, require_admin, require_authenticated_user
-from ..models import Purchase, Bottle, PurchaseUpdate
+from ..models import Purchase, Bottle, PurchasePublic, PurchaseUpdate
 from ..services.retail_matching import queue_match
 
 router = APIRouter(
@@ -13,11 +13,10 @@ router = APIRouter(
     dependencies=[Depends(get_current_user_role)],
 )
 
-@router.get("", response_model=List[Purchase])
+@router.get("", response_model=List[PurchasePublic])
 def list_purchases(
     bottle_id: Optional[int] = Query(default=None, description="filter by bottle_id"),
     session: Session = Depends(get_session),
-    _user=Depends(require_authenticated_user),
 ):
     stmt = select(Purchase)
     if bottle_id is not None:

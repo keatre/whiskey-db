@@ -79,6 +79,17 @@ class Purchase(SQLModel, table=True):
 
     bottle: "Bottle" = Relationship(back_populates="purchases")
 
+
+class PurchasePublic(SQLModel):
+    """Purchase fields safe to show on public bottle pages."""
+
+    purchase_id: int
+    bottle_id: int
+    purchase_date: Optional[date] = None
+    price_paid: Optional[float] = None
+    quantity: int = 1
+    status: Optional[str] = None
+
 class TastingNote(SQLModel, table=True):
     note_id: Optional[int] = Field(default=None, primary_key=True)
     purchase_id: int = Field(foreign_key="purchase.purchase_id")
