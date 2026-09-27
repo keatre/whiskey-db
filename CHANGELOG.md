@@ -2,6 +2,7 @@
 
 ### Fixed
 - Restored public purchase-price history on bottle pages while keeping private purchase details and all purchase mutations behind authentication.
+- Fixed LoveScotch catalog scans for valid underscore product handles and made malformed individual catalog entries skippable so one retailer record cannot abort UPC matching.
 
 ---
 

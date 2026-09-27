@@ -362,6 +362,7 @@ def test_lovescotch_adapter_validation(monkeypatch):
         with pytest.raises(service.RetailPriceError):
             service.canonical_url(url)
     assert service.canonical_url("https://www.lovescotch.com/products/test/?variant=123") == "https://lovescotch.com/products/test"
+    assert service.canonical_url("https://lovescotch.com/products/vintage_y2k") == "https://lovescotch.com/products/vintage_y2k"
 
     currency_code = "USD"
     cents = 10999
@@ -586,6 +587,48 @@ def test_catalog_cache_pagination_and_failures(monkeypatch):
         with pytest.raises(prices.RetailPriceError):
             matching.catalog_candidates(session, "00088110140052")
         assert len(calls) == 5  # Three bounded attempts, then back off after failure instead of retrying each purchase.
+
+
+def test_catalog_accepts_underscore_handles_and_skips_malformed_products(monkeypatch):
+    import httpx
+    from app.models import RetailCatalogCache
+    from app.services import retail_matching as matching
+
+    init_db()
+    monkeypatch.setattr(matching, "_catalog_failure_at", {})
+    monkeypatch.setattr(matching.time, "sleep", lambda seconds: None)
+    products = [
+        "invalid record",
+        {"handle": "bad handle", "title": "Bad", "variants": []},
+        {"handle": "missing-variants", "title": "Incomplete"},
+        {
+            "handle": "valid_product",
+            "title": "Valid Product",
+            "tags": ["750ml"],
+            "variants": [{"id": 123, "sku": "088110140052", "title": "750ml"}],
+        },
+    ]
+    original_client = httpx.Client
+    monkeypatch.setattr(matching.httpx, "Client", lambda **kwargs: original_client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json={"products": products})),
+        **kwargs,
+    ))
+    with Session(engine) as session:
+        cache = session.get(RetailCatalogCache, "lovescotch:shape-test")
+        if cache:
+            session.delete(cache)
+            session.commit()
+        candidates = matching.catalog_candidates(
+            session, "00088110140052", collection="shape-test"
+        )
+
+    assert candidates == [{
+        "product_url": "https://lovescotch.com/products/valid_product",
+        "variant_id": "123",
+        "title": "Valid Product",
+        "tags": ["750ml"],
+        "variant_title": "750ml",
+    }]
 
 
 def test_purchase_survives_lookup_failure(monkeypatch):
