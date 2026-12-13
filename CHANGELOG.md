@@ -1,6 +1,7 @@
 ## [v1.6.7] - Unreleased
 
 ### Fixed
+- Updated frontend tooling dependencies `cross-spawn` to 7.1.2 and `minimatch` to 11.0.10 to address Dependabot alerts #182–184 and GHSA-ghv9-86vm-4v8m.
 - Limited CI and documentation-guard tokens to repository read access and disabled token permissions for tag-prefix validation, addressing five CodeQL workflow-permissions findings.
 - Updated vulnerable Python and frontend dependencies, clearing 63 Python advisory findings and 12 npm audit findings (including critical Next.js issues); added CI dependency audits covering all severities.
 
