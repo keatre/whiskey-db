@@ -1,20 +1,31 @@
 ## [v1.6.8] - Unreleased
 
+### Added
+- Added `make deploy` to pull the published image from GHCR while preserving local Compose mounts, ports, and environment settings. Set `WHISKEY_IMAGE` to pin a specific release.
+
+### Changed
+- `make release v=X.Y.Z` now creates a release branch. Merging its PR into `main` tags the merge commit and prepares a matching GitHub release draft. Creating a branch no longer deletes other local development branches.
+- Publishing a release builds AMD64 and ARM64 images from the tagged commit. Only stable releases update `latest`.
+
 ### Fixed
-- Display the published release tag and UTC publication date in packaged images. Identify source builds by commit instead of inferring a version from a branch name.
-- Use the release branch version for both the Git tag and release draft. Publish stable images to GHCR with the release tag and latest.
-- Reuse cached Python downloads, tolerate slower connections, and skip the pip self-upgrade during Docker builds.
+- The header and `/api/version` now show the release tag and original UTC publication date for packaged images. Source builds show the commit ID and date when available.
+- Release drafts use the explicit release version and omit the independently calculated version and date footer.
+- Docker builds now cache Python downloads, retry failed requests, allow longer timeouts, and skip the pip self-upgrade that could stall installation.
+
+---
 
 ## [v1.6.7] - 2026-12-23
 
 ### Fixed
+- Restored bottle price history for signed-in users and permitted LAN guests. Guests can view one bottle at a time. Private purchase details still require login, and edits require admin access.
+- Fixed LoveScotch UPC matching for product handles containing underscores. Catalog scans now skip malformed entries so one bad record cannot interrupt a lookup.
+
+### Security
 - Removed Pillow and its unused HEIF plugin to address Dependabot alert #186 (CVE-2026-137940). DNG uploads now use rawpy, NumPy, and simplejpeg for JPEG conversion.
-- Updated the frontend tooling dependency semver to 6.3.2 and 7.8.6 (GHSA-rfgr-cjwv-66j6).
-- Restored purchase-price history for signed-in users and permitted LAN guests on bottle pages while keeping private purchase details and all purchase mutations behind authentication.
-- Fixed LoveScotch catalog scans for valid underscore product handles and made malformed individual catalog entries skippable so one retailer record cannot abort UPC matching.
-- Updated frontend tooling dependencies `cross-spawn` to 7.1.2 and `minimatch` to 11.0.10 to address Dependabot alerts #182–184 and GHSA-ghv9-86vm-4v8m.
-- Limited CI and documentation-guard tokens to repository read access and disabled token permissions for tag-prefix validation, addressing five CodeQL workflow-permissions findings.
-- Updated vulnerable Python and frontend dependencies, clearing 63 Python advisory findings and 12 npm audit findings (including critical Next.js issues); added CI dependency audits covering all severities.
+- Updated `semver` to 6.3.2 and 7.8.6 to address GHSA-rfgr-cjwv-66j6.
+- Updated `cross-spawn` to 7.1.2 and `minimatch` to 11.0.10 to address Dependabot alerts #182–184 and GHSA-ghv9-86vm-4v8m.
+- Restricted CI and documentation checks to read-only repository access and removed token permissions from tag validation, resolving five CodeQL findings.
+- Updated Python and frontend dependencies to resolve 63 Python advisory findings and 12 npm audit findings, including critical Next.js issues. Added CI dependency audits covering all severities.
 
 ---
 
