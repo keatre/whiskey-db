@@ -1,6 +1,8 @@
 ## [v1.6.7] - Unreleased
 
 ### Fixed
+- Removed Pillow and its unused HEIF plugin to address Dependabot alert #186 (CVE-2026-137940). DNG uploads now use rawpy, NumPy, and simplejpeg for JPEG conversion.
+- Updated the frontend tooling dependency semver to 6.3.2 and 7.8.6 (GHSA-rfgr-cjwv-66j6).
 - Restored purchase-price history for signed-in users and permitted LAN guests on bottle pages while keeping private purchase details and all purchase mutations behind authentication.
 - Fixed LoveScotch catalog scans for valid underscore product handles and made malformed individual catalog entries skippable so one retailer record cannot abort UPC matching.
 - Updated frontend tooling dependencies `cross-spawn` to 7.1.2 and `minimatch` to 11.0.10 to address Dependabot alerts #182–184 and GHSA-ghv9-86vm-4v8m.
