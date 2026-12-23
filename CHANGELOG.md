@@ -1,6 +1,8 @@
 ## [v1.6.7] - Unreleased
 
 ### Fixed
+- Restored purchase-price history for signed-in users and permitted LAN guests on bottle pages while keeping private purchase details and all purchase mutations behind authentication.
+- Fixed LoveScotch catalog scans for valid underscore product handles and made malformed individual catalog entries skippable so one retailer record cannot abort UPC matching.
 - Updated frontend tooling dependencies `cross-spawn` to 7.1.2 and `minimatch` to 11.0.10 to address Dependabot alerts #182–184 and GHSA-ghv9-86vm-4v8m.
 - Limited CI and documentation-guard tokens to repository read access and disabled token permissions for tag-prefix validation, addressing five CodeQL workflow-permissions findings.
 - Updated vulnerable Python and frontend dependencies, clearing 63 Python advisory findings and 12 npm audit findings (including critical Next.js issues); added CI dependency audits covering all severities.

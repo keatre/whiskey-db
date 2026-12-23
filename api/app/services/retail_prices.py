@@ -45,7 +45,7 @@ def canonical_url(value: str) -> str:
     except ValueError as exc:
         raise RetailPriceError("Enter a LoveScotch HTTPS product URL.") from exc
     if (url.scheme != "https" or url.netloc not in {"lovescotch.com", "www.lovescotch.com"}
-            or not re.fullmatch(r"/products/[a-z0-9-]+/?", url.path)):
+            or not re.fullmatch(r"/products/[a-z0-9_-]+/?", url.path)):
         raise RetailPriceError("Enter a LoveScotch HTTPS product URL.")
     return "https://lovescotch.com" + url.path.rstrip("/")
 

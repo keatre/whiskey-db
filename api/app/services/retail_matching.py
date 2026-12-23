@@ -68,13 +68,37 @@ def catalog_candidates(session: Session, barcode: str, collection: str | None = 
                     if not isinstance(products, list):
                         raise ValueError("Invalid catalog")
                     for product in products:
-                        url = prices.canonical_url("https://lovescotch.com/products/" + product["handle"])
-                        for variant in product["variants"]:
+                        if not isinstance(product, dict):
+                            logger.warning("LoveScotch catalog skipped invalid product: scope=%s page=%s", scope, page)
+                            continue
+                        handle = product.get("handle")
+                        try:
+                            url = prices.canonical_url("https://lovescotch.com/products/" + str(handle or ""))
+                        except prices.RetailPriceError:
+                            logger.warning("LoveScotch catalog skipped invalid handle: scope=%s page=%s handle=%r",
+                                           scope, page, handle)
+                            continue
+                        title = product.get("title")
+                        variants = product.get("variants")
+                        if not isinstance(title, str) or not isinstance(variants, list):
+                            logger.warning("LoveScotch catalog skipped malformed product: scope=%s page=%s handle=%r",
+                                           scope, page, handle)
+                            continue
+                        tags = product.get("tags", [])
+                        if not isinstance(tags, (str, list)):
+                            tags = []
+                        for variant in variants:
+                            if not isinstance(variant, dict):
+                                continue
+                            variant_id = variant.get("id")
+                            variant_title = variant.get("title")
+                            if variant_id is None or not isinstance(variant_title, str):
+                                continue
                             key = normalize_barcode(variant.get("barcode") or variant.get("sku"))
                             if key:
-                                candidate = {"product_url": url, "variant_id": str(variant["id"]),
-                                             "title": product["title"], "tags": product.get("tags", []),
-                                             "variant_title": variant["title"]}
+                                candidate = {"product_url": url, "variant_id": str(variant_id),
+                                             "title": title, "tags": tags,
+                                             "variant_title": variant_title}
                                 index.setdefault(key, {})[candidate["variant_id"]] = candidate
                     if len(products) < 250:
                         break
