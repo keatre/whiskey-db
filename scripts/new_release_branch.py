@@ -6,10 +6,7 @@ Workflow:
 2. Switch to main, fetch, and fast-forward from origin.
 3. Prompt for a semantic version (e.g., 1.2.7).
 4. Create `dev/v<version>` from main and push to origin.
-5. Optionally tag the same commit as `v<version>` and push the tag (`--tag-now`).
-6. Checkout the new branch so you can continue working there.
-
-No changes are made if any step fails.
+5. The release workflow tags the merge commit and drafts the release.
 """
 
 from __future__ import annotations
@@ -120,40 +117,9 @@ def fast_forward_main() -> None:
         sys.exit(f"Failed to update main: {exc}")
 
 
-def branch_exists_remotely(branch: str) -> bool:
-    ref = f"refs/remotes/origin/{branch}"
-    return run([GIT, "show-ref", "--verify", "--quiet", ref], check=False).returncode == 0
-
-
-def remove_stale_dev_branches(*, keep: set[str]) -> None:
-    res = run(
-        [GIT, "for-each-ref", "refs/heads", "--format=%(refname:short)"],
-        capture_output=True,
-    )
-    branches = [line.strip() for line in res.stdout.splitlines() if line.strip()]
-    stale_branches: list[str] = []
-    for branch in branches:
-        if branch in keep:
-            continue
-        if not branch.startswith("dev/"):
-            continue
-        if branch_exists_remotely(branch):
-            continue
-        stale_branches.append(branch)
-
-    for branch in stale_branches:
-        run([GIT, "branch", "-D", branch])
-        print(f"🧹 Removed stale local branch {branch}")
-
-
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Create dev/vX.Y.Z release branch (optionally tag now)")
+    parser = argparse.ArgumentParser(description="Create dev/vX.Y.Z release branch")
     parser.add_argument("version", nargs="?", help="Semantic version like 1.2.7")
-    parser.add_argument(
-        "--tag-now",
-        action="store_true",
-        help="Create and push vX.Y.Z immediately from main (legacy behavior).",
-    )
     return parser.parse_args()
 
 
@@ -184,11 +150,6 @@ def create_branch(branch: str) -> None:
     run([GIT, "push", "-u", "origin", branch])
 
 
-def create_tag(tag: str, *, target_ref: str = "main") -> None:
-    run([GIT, "tag", tag, target_ref])
-    run([GIT, "push", "origin", tag])
-
-
 def main() -> None:
     args = parse_args()
     version = prompt_version(args.version)
@@ -202,21 +163,10 @@ def main() -> None:
     try:
         checkout_main()
         fast_forward_main()
-        remove_stale_dev_branches(keep={"main"})
-        ensure_ref_absent(branch, ref_type="Branch")
-        ensure_ref_absent(tag, ref_type="Tag")
+        ensure_ref_absent(f"refs/heads/{branch}", ref_type="Branch")
+        ensure_ref_absent(f"refs/tags/{tag}", ref_type="Tag")
         create_branch(branch)
-        if args.tag_now:
-            create_tag(tag, target_ref="main")
-        run([GIT, "checkout", branch])
-        if args.tag_now:
-            print(f"✅ Created branch {branch} and tag {tag}. You're now on {branch}.")
-        else:
-            print(f"✅ Created branch {branch}. You're now on {branch}.")
-            print(
-                "ℹ️ Tag creation is deferred. Merge this branch into main to let CI tag the merge commit as "
-                f"{tag}."
-            )
+        print(f"Created {branch}. Merging its PR into main will tag {tag} and draft the release.")
         run([GIT, "fetch", "origin", "--prune"])
         branches = run([GIT, "branch", "-a"], capture_output=True)
         print(branches.stdout.rstrip())

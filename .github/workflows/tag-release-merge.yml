@@ -1,4 +1,4 @@
-name: Tag Release Merge
+name: Tag and draft release
 
 on:
   pull_request:
@@ -8,6 +8,8 @@ on:
 permissions:
   contents: write
   pull-requests: read
+
+concurrency: release-drafter
 
 jobs:
   tag_release_merge:
@@ -45,11 +47,11 @@ jobs:
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "merge_sha=${MERGE_SHA}" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout main
+      - name: Check out the release commit
         if: steps.release.outputs.skip != 'true'
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ steps.release.outputs.merge_sha }}
           fetch-depth: 0
           fetch-tags: true
 
@@ -75,3 +77,16 @@ jobs:
           git tag "${TAG_NAME}" "${MERGE_SHA}"
           git push origin "refs/tags/${TAG_NAME}"
           echo "Tagged ${TAG_NAME} at ${MERGE_SHA}"
+
+      - name: Draft notes for the tagged release
+        if: steps.release.outputs.skip != 'true'
+        uses: release-drafter/release-drafter@v6
+        with:
+          config-name: release-drafter.yml
+          disable-autolabeler: true
+          version: ${{ steps.release.outputs.version }}
+          tag: ${{ steps.release.outputs.tag }}
+          name: Whiskey-DB ${{ steps.release.outputs.tag }}
+          commitish: ${{ steps.release.outputs.merge_sha }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

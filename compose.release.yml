@@ -1,0 +1,5 @@
+# Overlay the local service so deployment keeps its existing mounts and ports.
+services:
+  whiskey:
+    image: ${WHISKEY_IMAGE:-ghcr.io/keatre/whiskey-db:latest}
+    build: !reset null

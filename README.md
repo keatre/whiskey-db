@@ -26,27 +26,25 @@ Self-hosted database for cataloging and valuing your whiskey collection.
 
 ### Setup
 
-Prefer using the published image:
-```bash
-docker pull ghcr.io/keatre/whiskey-db:latest    # always the newest release
-# or pin to a known tag, e.g.
-# docker pull ghcr.io/keatre/whiskey-db:v1.5.2
-```
-`ghcr.io/keatre/whiskey-db:latest` is retagged on every release, so you only need to specify a version tag when you want to stay on a specific build.
+For a new production install, copy `docker-compose.yml.example` to
+`docker-compose.yml` and configure the host paths and environment file as
+described below. This template uses the published GHCR image.
 
-Or Clone the repo:
+For an existing source checkout with a local `docker-compose.yml`, use
+`make deploy` to pull the latest stable image and recreate the whiskey service
+with its existing mounts, ports, and environment. This uses the
+`compose.release.yml` overlay and requires Compose with `!reset` support.
+Pin an exact release in `.env` with `WHISKEY_IMAGE` or specify one for a single deployment.
+
 ```bash
-git clone https://github.com/keatre/whiskey-db.git
-cd whiskey-db
+WHISKEY_IMAGE=ghcr.io/keatre/whiskey-db:v1.6.8 make deploy
+curl -fsS http://localhost:8080/api/version
 ```
-Create your .env file (see .env.example):
-```bash
-cp .env.example .env
-```
-Start the stack:
-```bash
-docker compose up -d --build
-```
+
+Wait for **Publish Image** to succeed before deploying a new release.
+For a local development build, use a Compose file with a `build` section
+pointing at this checkout and run `docker compose up -d --build`.
+
 > The single `whiskey` service now bundles the FastAPI API, Next.js frontend, and scheduled backups. Rebuild it with `docker compose build whiskey` whenever you change backend requirements (`api/requirements.txt`), frontend dependencies (`web/package*.json`), or the backup scripts under `ops/backup/`.
 > Legacy `.env` files that still set `API_BASE=http://api:8000` or `NEXT_BACKEND_ORIGIN=http://api:8000` are automatically rewritten to `http://127.0.0.1:8000`, and the container injects `/etc/hosts` with `api → 127.0.0.1` so existing deployments keep working. Update your `.env` (and rebuild) when convenient to drop the compatibility shim.
 
@@ -59,12 +57,6 @@ switch Buildx back to the default builder and retry:
 docker buildx use default
 docker compose up -d --build
 ```
-As a temporary fallback, you can also disable BuildKit for that run:
-```bash
-DOCKER_BUILDKIT=0 docker compose up -d --build
-```
-
-
 Access:
 - Frontend: http://localhost:8080
 - API: http://localhost:8000/docs
@@ -274,9 +266,22 @@ Prefer `docker compose build whiskey` (or `docker compose up --build whiskey`) a
 
 
 ### 📦 Versioning
-This repo uses [Semantic Versioning](https://semver.org/)
+Use [Semantic Versioning](https://semver.org/). Merge ordinary feature and fix PRs into
+`main` as needed. The release number is chosen explicitly.
 
-- Future dev: feature branches → PR → ```main```
+1. Run `make release v=1.6.8` with the intended new version. Update the changelog,
+   commit the release changes, and open the `dev/v1.6.8` PR against `main`.
+2. Before merging, confirm the changelog heading includes the planned UTC
+   publication date (`YYYY-MM-DD`). Update it in the same PR if the schedule changes.
+   **Tag and draft release** tags the merge commit and drafts notes for that
+   version. Keep published tags on their original commits.
+3. Review and publish the draft in GitHub Releases. **Publish Image** builds the
+   release commit for AMD64 and ARM64 and pushes the version tag to GHCR.
+   Stable releases also update `latest`.
+4. Deploy the published image. The header and `/api/version` show the tag and
+   GitHub publication date in UTC, even after a later redeployment.
+   Source builds show a commit ID and its UTC commit date, or `Local build`
+   when Git metadata is unavailable.
 
 ### LoveScotch retail price tracking
 

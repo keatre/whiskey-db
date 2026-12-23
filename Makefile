@@ -4,11 +4,11 @@
 # -----------------------------------------------------------
 
 # Variables (can be overridden, e.g. make release v=1.1.0)
-VERSION ?= 1.1.0
+VERSION ?= $(v)
 DOCKER ?= docker
 PYTHON ?= python3
 
-PR_VERSION_RAW := $(shell awk 'match($$0, /^## \[([0-9]+\.[0-9]+\.[0-9]+)\]/, m) {print m[1]; exit}' CHANGELOG.md)
+PR_VERSION_RAW := $(shell sed -nE 's/^## \[v?([0-9]+\.[0-9]+\.[0-9]+)\].*/\1/p' CHANGELOG.md | head -1)
 PR_VERSION := $(strip $(PR_VERSION_RAW))
 ifeq ($(PR_VERSION),)
 PR_VERSION := local
@@ -22,6 +22,7 @@ help:
 	@echo "  make api-dev        # Run FastAPI dev server (port 8000)"
 	@echo "  make image-build    # Build the unified whiskey image (root Dockerfile)"
 	@echo "  make up             # Start stack via docker-compose"
+	@echo "  make deploy         # Pull and start the published image"
 	@echo "  make down           # Stop stack"
 	@echo "  make api-test       # Run backend pytest suite"
 	@echo "  make lint           # Run Ruff (API) and TypeScript check (web)"
@@ -29,8 +30,8 @@ help:
 	@echo "  make test-code      # Bootstrap venv and run Ruff + pytest (logs to logs/whiskey_db.log)"
 	@echo "  make clean          # Remove build artifacts"
 	@echo "  make prepare-pr     # Stash dev docs, create PR branch, and push"
-	@echo "  make release v=1.2.0  # Tag and push a new release"
-	@echo "  make newbranch      # Create dev/vX.Y.Z branch and matching vX.Y.Z tag"
+	@echo "  make release v=1.2.0  # Start a release branch from main"
+	@echo "  make newbranch      # Start a release branch interactively"
 	@echo "  make ssh-agent      # Restart ssh-agent with a 2h lifetime"
 
 # --- DEV ---
@@ -49,6 +50,10 @@ image-build:
 # --- STACK ---
 up:
 	docker compose up -d --build
+
+.PHONY: deploy
+deploy:
+	docker compose -f docker-compose.yml -f compose.release.yml up -d --no-build --pull always whiskey
 
 down:
 	docker compose down
@@ -72,12 +77,9 @@ lint:
 	cd web && npx tsc --noEmit
 
 # --- RELEASE ---
+.PHONY: release
 release:
-	@git checkout main
-	@git pull
-	@git tag -a v$(VERSION) -m "Whiskey-DB v$(VERSION)"
-	@git push origin v$(VERSION)
-	@echo "✅ Tagged and pushed v$(VERSION). Draft release will update on GitHub."
+	$(PYTHON) scripts/new_release_branch.py "$(VERSION)"
 
 # --- CLEAN ---
 clean:
