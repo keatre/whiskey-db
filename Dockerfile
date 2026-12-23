@@ -21,18 +21,16 @@ RUN npm run build
 ########################################
 # Stage 2: Bake version metadata       #
 ########################################
-FROM python:3.12-slim AS version-builder
+FROM --platform=$BUILDPLATFORM python:3.12-slim AS version-builder
 
-WORKDIR /src
-COPY .git ./.git
-COPY api ./api
-RUN python - <<'PY'
-from pathlib import Path
-from api.app.version import resolve_version_display
-
-version = resolve_version_display()
-Path("api/app/version.txt").write_text(version, "utf-8")
-PY
+ARG RELEASE_TAG
+ARG RELEASE_PUBLISHED_AT
+# Only source builds need Git. Keep the repository out of the runtime layers.
+RUN if [ -z "$RELEASE_TAG" ]; then \
+        apt-get update && apt-get install -y --no-install-recommends git; \
+    fi
+RUN --mount=type=bind,target=/src \
+    python /src/api/app/version.py > /version.txt
 
 ########################################
 # Stage 3: Final runtime image         #
@@ -78,11 +76,11 @@ ENV LOGGING_DIR=/logging \
 
 # Install API dependencies before copying the full source for better caching
 COPY api/requirements.txt ./api/requirements.txt
-RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir -r ./api/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    python -m pip install --disable-pip-version-check --timeout 120 --retries 5 -r ./api/requirements.txt
 
-# Copy application code (with baked version.txt)
-COPY --from=version-builder /src/api ./api
+COPY api ./api
+COPY --from=version-builder /version.txt ./api/app/version.txt
 
 # Copy built frontend artifacts
 COPY --from=web-builder /src/web/.next ./web/.next

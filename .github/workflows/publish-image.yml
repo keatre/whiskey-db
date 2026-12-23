@@ -15,6 +15,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -36,9 +39,10 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/keatre/whiskey-db
+          flavor: latest=false
           tags: |
             type=raw,value=${{ github.event.release.tag_name }}
-            type=raw,value=latest
+            type=raw,value=latest,enable=${{ !github.event.release.prerelease }}
 
       - name: Build and push image
         uses: docker/build-push-action@v6
@@ -46,6 +50,9 @@ jobs:
           context: .
           file: ./Dockerfile
           platforms: linux/amd64,linux/arm64
+          build-args: |
+            RELEASE_TAG=${{ github.event.release.tag_name }}
+            RELEASE_PUBLISHED_AT=${{ github.event.release.published_at }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

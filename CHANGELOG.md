@@ -1,4 +1,11 @@
-## [v1.6.7] - Unreleased
+## [v1.6.8] - Unreleased
+
+### Fixed
+- Display the published release tag and UTC publication date in packaged images. Identify source builds by commit instead of inferring a version from a branch name.
+- Use the release branch version for both the Git tag and release draft. Publish stable images to GHCR with the release tag and latest.
+- Reuse cached Python downloads, tolerate slower connections, and skip the pip self-upgrade during Docker builds.
+
+## [v1.6.7] - 2026-12-23
 
 ### Fixed
 - Removed Pillow and its unused HEIF plugin to address Dependabot alert #186 (CVE-2026-137940). DNG uploads now use rawpy, NumPy, and simplejpeg for JPEG conversion.
