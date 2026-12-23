@@ -4,7 +4,7 @@ import importlib
 import os
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -35,6 +35,8 @@ init_db = db_module.init_db
 app = importlib.import_module("app.main").app
 models_module = importlib.import_module("app.models")
 MarketPrice = models_module.MarketPrice
+Bottle = models_module.Bottle
+Purchase = models_module.Purchase
 User = models_module.User
 hash_password = importlib.import_module("app.security").hash_password
 
@@ -67,6 +69,46 @@ def login(client: TestClient, username: str = "root", password: str = "AdminPass
         json={"username": username, "password": password},
     )
     assert response.status_code == 200
+
+
+def test_public_can_view_purchase_prices_without_private_details():
+    init_db()
+    with Session(engine) as session:
+        bottle = Bottle(brand="Public Price Test", expression="Release")
+        session.add(bottle)
+        session.commit()
+        session.refresh(bottle)
+        session.add(
+            Purchase(
+                bottle_id=bottle.bottle_id,
+                purchase_date=date(2026, 9, 1),
+                price_paid=89.99,
+                tax_paid=7.42,
+                quantity=1,
+                status="sealed",
+                location="Private retailer detail",
+                storage_location="Private shelf detail",
+            )
+        )
+        session.commit()
+        bottle_id = bottle.bottle_id
+
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    response = client.get("/purchases", params={"bottle_id": bottle_id})
+
+    assert response.status_code == 200
+    purchase_id = response.json()[0]["purchase_id"]
+    assert response.json() == [
+        {
+            "purchase_id": purchase_id,
+            "bottle_id": bottle_id,
+            "purchase_date": "2026-09-01",
+            "price_paid": 89.99,
+            "quantity": 1,
+            "status": "sealed",
+        }
+    ]
+    assert client.get(f"/purchases/{purchase_id}").status_code == 401
 
 
 def test_get_valuation_uses_database_record():
@@ -320,6 +362,7 @@ def test_lovescotch_adapter_validation(monkeypatch):
         with pytest.raises(service.RetailPriceError):
             service.canonical_url(url)
     assert service.canonical_url("https://www.lovescotch.com/products/test/?variant=123") == "https://lovescotch.com/products/test"
+    assert service.canonical_url("https://lovescotch.com/products/vintage_y2k") == "https://lovescotch.com/products/vintage_y2k"
 
     currency_code = "USD"
     cents = 10999
@@ -544,6 +587,48 @@ def test_catalog_cache_pagination_and_failures(monkeypatch):
         with pytest.raises(prices.RetailPriceError):
             matching.catalog_candidates(session, "00088110140052")
         assert len(calls) == 5  # Three bounded attempts, then back off after failure instead of retrying each purchase.
+
+
+def test_catalog_accepts_underscore_handles_and_skips_malformed_products(monkeypatch):
+    import httpx
+    from app.models import RetailCatalogCache
+    from app.services import retail_matching as matching
+
+    init_db()
+    monkeypatch.setattr(matching, "_catalog_failure_at", {})
+    monkeypatch.setattr(matching.time, "sleep", lambda seconds: None)
+    products = [
+        "invalid record",
+        {"handle": "bad handle", "title": "Bad", "variants": []},
+        {"handle": "missing-variants", "title": "Incomplete"},
+        {
+            "handle": "valid_product",
+            "title": "Valid Product",
+            "tags": ["750ml"],
+            "variants": [{"id": 123, "sku": "088110140052", "title": "750ml"}],
+        },
+    ]
+    original_client = httpx.Client
+    monkeypatch.setattr(matching.httpx, "Client", lambda **kwargs: original_client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json={"products": products})),
+        **kwargs,
+    ))
+    with Session(engine) as session:
+        cache = session.get(RetailCatalogCache, "lovescotch:shape-test")
+        if cache:
+            session.delete(cache)
+            session.commit()
+        candidates = matching.catalog_candidates(
+            session, "00088110140052", collection="shape-test"
+        )
+
+    assert candidates == [{
+        "product_url": "https://lovescotch.com/products/valid_product",
+        "variant_id": "123",
+        "title": "Valid Product",
+        "tags": ["750ml"],
+        "variant_title": "750ml",
+    }]
 
 
 def test_purchase_survives_lookup_failure(monkeypatch):

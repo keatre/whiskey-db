@@ -5,7 +5,6 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, UploadFile, HTTPException
 from fastapi.responses import JSONResponse
-from PIL import Image, UnidentifiedImageError
 
 from ..deps import require_admin
 from ..settings import settings
@@ -85,7 +84,7 @@ async def upload_image(file: UploadFile = File(...)):
             try:
                 import rawpy
                 import numpy as np
-                from PIL import Image, ImageOps, ImageEnhance
+                from simplejpeg import encode_jpeg
             except Exception:
                 # Clean temp on failure to import
                 try:
@@ -94,7 +93,7 @@ async def upload_image(file: UploadFile = File(...)):
                     pass
                 raise HTTPException(
                     status_code=415,
-                    detail="DNG not supported on server (rawpy/Pillow/numpy not installed)."
+                    detail="DNG not supported on server (rawpy/simplejpeg/numpy not installed)."
                 )
 
             try:
@@ -112,17 +111,27 @@ async def upload_image(file: UploadFile = File(...)):
                         demosaic_algorithm=rawpy.DemosaicAlgorithm.AHD,
                     )
 
-                # Optional: if still unusually dark, apply a light correction
-                # (kept very conservative to avoid blowing highlights)
-                mean_luma = float(np.array(rgb, dtype=np.float32).mean())
-                img = Image.fromarray(rgb)
-                if mean_luma < 70:  # 0..255 scale; tweak if desired
-                    img = ImageOps.autocontrast(img, cutoff=1)
-                    img = ImageEnhance.Brightness(img).enhance(1.12)
+                # Match the previous 1% per-channel contrast trim and gentle
+                # brightness boost for dark shots, using a small lookup table.
+                if rgb.mean() < 70:
+                    levels = np.arange(256, dtype=np.float64)
+                    for channel in range(3):
+                        pixels = rgb[:, :, channel]
+                        counts, _ = np.histogram(pixels, bins=256, range=(0, 256))
+                        trim = pixels.size // 100
+                        low = counts.cumsum().searchsorted(trim, side="right")
+                        high = 255 - counts[::-1].cumsum().searchsorted(trim, side="right")
+                        table = levels
+                        if high > low:
+                            table = np.clip((levels - low) * 255 / (high - low), 0, 255)
+                        pixels[:] = np.minimum(table * 1.12, 255).astype(np.uint8)[pixels]
 
+                jpeg = encode_jpeg(rgb, quality=90, colorspace="RGB", colorsubsampling="420")
                 final_name = f"{uuid.uuid4().hex}.jpg"
                 final_path = os.path.join(UPLOAD_DIR, final_name)
-                img.save(final_path, format="JPEG", quality=90, optimize=True)
+                with open(tmp_path, "wb") as output:
+                    output.write(jpeg)
+                os.replace(tmp_path, final_path)
             finally:
                 # Remove temp DNG
                 try:
@@ -163,25 +172,10 @@ async def upload_image(file: UploadFile = File(...)):
             except Exception:
                 pass
         raise
+
+
 def _identify_image(path: str) -> str | None:
-    """Return a normalized image format name or None if unsupported."""
-    fmt: str | None = None
-
-    try:
-        with Image.open(path) as img:
-            guessed = (img.format or "").upper()
-            # Some JPEG variants report as MPO; treat as JPEG for storage.
-            if guessed == "MPO":
-                fmt = "JPEG"
-            elif guessed:
-                fmt = guessed
-    except (UnidentifiedImageError, OSError):
-        fmt = None
-
-    if fmt in ALLOWED_IMAGE_FORMATS:
-        return fmt
-
-    # Fallback to signature checks in case Pillow lacks a decoder for a valid file.
+    """Identify supported web image signatures without decoding uploaded pixels."""
     try:
         with open(path, "rb") as f:
             header = f.read(32)

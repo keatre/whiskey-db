@@ -65,6 +65,12 @@ This project is designed for **self-hosting**. To reduce your attack surface:
   (cd web && npm ci && npm audit --audit-level=low)
   ```
 
+### Image uploads and dependency updates for v1.6.7
+
+- Removed Pillow and pillow-heif because [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) affects the pinned Pillow version. Admin uploads use signature checks for JPEG, PNG, GIF, and WebP. These checks identify file types without validating every pixel. DNG conversion uses rawpy, NumPy, and simplejpeg.
+- Updated both semver dependency lines for [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6).
+- Rebuild the container or install the API requirements in a fresh environment. Installing into an existing environment can leave unused packages installed.
+
 ### Dependency remediation (2026-11-15)
 
 Auditing this checkout before remediation found 63 Python advisory findings across four packages and 12 npm package findings (one critical, four high, seven moderate). These are scanner findings, not a count of unique CVEs. Both audits reported zero known vulnerabilities after the updates.
