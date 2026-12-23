@@ -1,4 +1,4 @@
-## [v1.6.8] - Unreleased
+## [v1.6.8] - 2026-12-23
 
 ### Added
 - Added `make deploy` to pull the published image from GHCR while preserving local Compose mounts, ports, and environment settings. Set `WHISKEY_IMAGE` to pin a specific release.

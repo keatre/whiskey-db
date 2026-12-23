@@ -271,8 +271,10 @@ Use [Semantic Versioning](https://semver.org/). Merge ordinary feature and fix P
 
 1. Run `make release v=1.6.8` with the intended new version. Update the changelog,
    commit the release changes, and open the `dev/v1.6.8` PR against `main`.
-2. After review, merge the PR. **Tag and draft release** tags the merge commit
-   and drafts notes for that same version. Keep published tags on their original commits.
+2. Before merging, confirm the changelog heading includes the planned UTC
+   publication date (`YYYY-MM-DD`). Update it in the same PR if the schedule changes.
+   **Tag and draft release** tags the merge commit and drafts notes for that
+   version. Keep published tags on their original commits.
 3. Review and publish the draft in GitHub Releases. **Publish Image** builds the
    release commit for AMD64 and ARM64 and pushes the version tag to GHCR.
    Stable releases also update `latest`.
